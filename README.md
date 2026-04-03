@@ -113,3 +113,43 @@ Tables:
 2. Wire the frontend to `GET /songs` when `VITE_API_BASE_URL` is present.
 3. Change “Add song” to call `POST /pending-additions` and show server-backed status.
 4. Add a simple approval flow to promote pending additions into `songs`.
+
+## Auth
+
+This project now supports a simple shared admin access code for write actions.
+
+Set the Worker secret:
+
+```bash
+cd worker
+npx wrangler secret put ADMIN_TOKEN
+```
+
+The frontend stores the code in browser local storage and sends it as
+`X-Admin-Token` for:
+
+- `GET /pending-additions`
+- `POST /pending-additions`
+- `POST /pending-additions/:id/approve`
+
+This is appropriate for a small private band tool, but it is not equivalent to
+real user accounts or SSO.
+
+## Seed D1 From CSV
+
+Generate SQL from the current CSV:
+
+```bash
+npm run seed:d1:generate
+```
+
+This writes a local file:
+
+- `worker/seed.sql`
+
+Then apply it to D1:
+
+```bash
+cd worker
+npx wrangler d1 execute music-manager --remote --file=seed.sql
+```

@@ -27,6 +27,7 @@ coverage
 .dev.vars
 .workerd
 worker/wrangler.toml
+worker/seed.sql
 
 # OS files
 .DS_Store

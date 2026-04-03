@@ -74,6 +74,11 @@
   margin-bottom: 14px;
 }
 
+.filter-field {
+  display: grid;
+  gap: 8px;
+}
+
 .search-field input {
   width: 100%;
   padding: 14px 16px;
@@ -89,15 +94,66 @@
   outline-offset: 2px;
 }
 
+.filter-field select {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel-strong);
+  color: var(--text-h);
+  font: inherit;
+}
+
 .search-status {
   min-height: 24px;
   margin-bottom: 14px;
+}
+
+.status-banner {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel-strong);
 }
 
 .search-results,
 .link-list {
   display: grid;
   gap: 16px;
+}
+
+.library-controls {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(240px, 2fr) repeat(4, minmax(140px, 1fr));
+  align-items: end;
+}
+
+.auth-row {
+  display: flex;
+  gap: 16px;
+  align-items: end;
+}
+
+.auth-field {
+  flex: 1 1 auto;
+  margin-bottom: 0;
+}
+
+.library-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.library-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel-strong);
 }
 
 .result-card {
@@ -177,6 +233,10 @@
   color: var(--text-h);
 }
 
+.inline-button {
+  justify-self: start;
+}
+
 .primary-button:hover,
 .primary-button:focus-visible,
 .secondary-button:hover,
@@ -229,6 +289,15 @@
   .section-header-inline {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .library-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-row {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .result-card,

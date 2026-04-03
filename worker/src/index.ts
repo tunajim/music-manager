@@ -1,6 +1,7 @@
 interface Env {
   DB: D1Database
   FRONTEND_ORIGIN: string
+  ADMIN_TOKEN: string
 }
 
 type ChartLinkRecord = {
@@ -60,7 +61,7 @@ const json = (body: unknown, init?: ResponseInit): Response =>
 const buildCorsHeaders = (env: Env): HeadersInit => ({
   'Access-Control-Allow-Origin': env.FRONTEND_ORIGIN,
   'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type,X-Admin-Token',
 })
 
 const withCors = (response: Response, env: Env): Response => {
@@ -105,6 +106,16 @@ const mapSongRow = (row: SongRow): SongDocument => ({
   updatedAt: row.updated_at,
 })
 
+const requireAdmin = (request: Request, env: Env): Response | null => {
+  const token = request.headers.get('X-Admin-Token')
+
+  if (!token || token !== env.ADMIN_TOKEN) {
+    return json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  return null
+}
+
 const listSongs = async (env: Env): Promise<Response> => {
   const result = await env.DB.prepare(
     `
@@ -123,6 +134,31 @@ const listSongs = async (env: Env): Promise<Response> => {
       FROM songs
       ORDER BY artist ASC, title ASC
       LIMIT 500
+    `,
+  ).all<SongRow>()
+
+  return json((result.results ?? []).map(mapSongRow))
+}
+
+const listPendingAdditions = async (env: Env): Promise<Response> => {
+  const result = await env.DB.prepare(
+    `
+      SELECT
+        id,
+        title,
+        artist,
+        genre,
+        tuning,
+        notes,
+        tags_json,
+        rights_status,
+        external_chart_links_json,
+        created_at,
+        updated_at
+      FROM pending_additions
+      WHERE status = 'pending'
+      ORDER BY created_at DESC
+      LIMIT 200
     `,
   ).all<SongRow>()
 
@@ -181,6 +217,86 @@ const createPendingAddition = async (
   return json(response, { status: 201 })
 }
 
+const approvePendingAddition = async (
+  pendingId: string,
+  env: Env,
+): Promise<Response> => {
+  const pendingResult = await env.DB.prepare(
+    `
+      SELECT
+        id,
+        title,
+        artist,
+        genre,
+        tuning,
+        notes,
+        tags_json,
+        rights_status,
+        external_chart_links_json,
+        created_at,
+        updated_at
+      FROM pending_additions
+      WHERE id = ? AND status = 'pending'
+      LIMIT 1
+    `,
+  )
+    .bind(pendingId)
+    .first<SongRow>()
+
+  if (!pendingResult) {
+    return json({ error: 'Pending addition not found' }, { status: 404 })
+  }
+
+  const song = mapSongRow(pendingResult)
+  const timestamp = new Date().toISOString()
+
+  await env.DB.batch([
+    env.DB.prepare(
+      `
+        INSERT OR REPLACE INTO songs (
+          id,
+          title,
+          artist,
+          genre,
+          tuning,
+          notes,
+          tags_json,
+          rights_status,
+          external_chart_links_json,
+          created_at,
+          updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+    ).bind(
+      song.id,
+      song.title,
+      song.artist,
+      song.genre,
+      song.tuning ?? null,
+      song.notes ?? null,
+      JSON.stringify(song.tags ?? []),
+      song.rightsStatus ?? null,
+      JSON.stringify(song.externalChartLinks ?? []),
+      song.createdAt ?? timestamp,
+      timestamp,
+    ),
+    env.DB.prepare(
+      `
+        UPDATE pending_additions
+        SET status = 'approved', updated_at = ?
+        WHERE id = ?
+      `,
+    ).bind(timestamp, pendingId),
+  ])
+
+  return json({
+    id: song.id,
+    title: song.title,
+    artist: song.artist,
+    status: 'approved',
+  })
+}
+
 const handleRequest = async (request: Request, env: Env): Promise<Response> => {
   const url = new URL(request.url)
 
@@ -195,8 +311,45 @@ const handleRequest = async (request: Request, env: Env): Promise<Response> => {
     return listSongs(env)
   }
 
+  if (request.method === 'GET' && url.pathname === '/pending-additions') {
+    const authError = requireAdmin(request, env)
+
+    if (authError) {
+      return authError
+    }
+
+    return listPendingAdditions(env)
+  }
+
   if (request.method === 'POST' && url.pathname === '/pending-additions') {
+    const authError = requireAdmin(request, env)
+
+    if (authError) {
+      return authError
+    }
+
     return createPendingAddition(request, env)
+  }
+
+  if (
+    request.method === 'POST' &&
+    url.pathname.startsWith('/pending-additions/') &&
+    url.pathname.endsWith('/approve')
+  ) {
+    const parts = url.pathname.split('/')
+    const pendingId = parts[2]
+
+    if (!pendingId) {
+      return json({ error: 'Missing pending addition id' }, { status: 400 })
+    }
+
+    const authError = requireAdmin(request, env)
+
+    if (authError) {
+      return authError
+    }
+
+    return approvePendingAddition(pendingId, env)
   }
 
   if (request.method === 'GET' && url.pathname === '/health') {
