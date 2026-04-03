@@ -1,0 +1,101 @@
+# Music Manager
+
+Music library and chart-link manager for band rehearsals and shows.
+
+## Stack
+
+- Frontend: React + Vite, hosted on GitHub Pages
+- Backend: Cloudflare Worker
+- Database: Cloudflare D1
+
+## Current frontend flow
+
+- Songs are imported from [songs.csv](/Users/James/Documents/Music/music_manager/music_manager/src/music/songs.csv)
+- Live song-title search uses a public catalog lookup and groups results by artist
+- Pending additions can be exported as CSV
+
+## Safer split
+
+The frontend can keep using public catalog lookups for song discovery.
+The Worker should own all writes to your app data:
+
+- `GET /songs`
+- `POST /pending-additions`
+- `GET /health`
+
+This avoids writing directly to `songs.csv` from the browser.
+
+## Frontend setup
+
+Optional environment variable:
+
+```bash
+cp .env.example .env
+```
+
+Set:
+
+```bash
+VITE_API_BASE_URL="https://<your-worker-subdomain>.workers.dev"
+```
+
+The client scaffold lives in [musicManagerApi.ts](/Users/James/Documents/Music/music_manager/music_manager/src/api/musicManagerApi.ts).
+
+## Worker setup
+
+Scaffold lives under [worker/src/index.ts](/Users/James/Documents/Music/music_manager/music_manager/worker/src/index.ts).
+
+1. Copy `worker/wrangler.toml.example` to `worker/wrangler.toml`
+2. Set your GitHub Pages origin in `FRONTEND_ORIGIN`
+3. Create a D1 database:
+
+```bash
+cd worker
+wrangler d1 create music-manager
+```
+
+4. Paste the returned `database_id` into `worker/wrangler.toml`
+5. Apply the schema:
+
+```bash
+cd worker
+wrangler d1 execute music-manager --local --file=schema.sql
+```
+
+For remote setup, run:
+
+```bash
+cd worker
+wrangler d1 execute music-manager --remote --file=schema.sql
+```
+
+6. Install worker dependencies:
+
+```bash
+cd worker
+npm install
+```
+
+7. Run locally:
+
+```bash
+npm run dev
+```
+
+## D1 tables
+
+Schema file:
+
+- [schema.sql](/Users/James/Documents/Music/music_manager/music_manager/worker/schema.sql)
+
+Tables:
+
+- `songs`
+- `pending_additions`
+
+## Next implementation steps
+
+1. Import the current CSV into D1 so `songs` becomes the source of truth.
+2. Wire the frontend to `GET /songs` when `VITE_API_BASE_URL` is present.
+3. Change “Add song” to call `POST /pending-additions` and show server-backed status.
+4. Add a simple approval flow to promote pending additions into `songs`.
