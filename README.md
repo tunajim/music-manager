@@ -41,6 +41,20 @@ VITE_API_BASE_URL="https://<your-worker-subdomain>.workers.dev"
 
 The client scaffold lives in [musicManagerApi.ts](/Users/James/Documents/Music/music_manager/music_manager/src/api/musicManagerApi.ts).
 
+## GitHub Pages deployment
+
+GitHub Pages should use `GitHub Actions` as the source, not branch publishing.
+
+Workflow:
+
+- [deploy-pages.yml](/Users/James/Documents/Music/music_manager/music_manager/.github/workflows/deploy-pages.yml)
+
+This workflow:
+
+- installs dependencies
+- runs `npm run build`
+- deploys `dist/` to GitHub Pages
+
 ## Worker setup
 
 Scaffold lives under [worker/src/index.ts](/Users/James/Documents/Music/music_manager/music_manager/worker/src/index.ts).
